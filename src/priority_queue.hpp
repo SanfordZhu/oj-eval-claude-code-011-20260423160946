@@ -13,60 +13,154 @@ namespace sjtu {
  */
 template<typename T, class Compare = std::less<T>>
 class priority_queue {
+private:
+	struct node {
+		T data;
+		node *left, *right;
+		int dist; // Distance (null path length)
+
+		node(const T &d) : data(d), left(nullptr), right(nullptr), dist(0) {}
+	};
+
+	node *root;
+	size_t element_count;
+	Compare comp;
+
+	// Helper functions
+	int getDist(node *n) const {
+		return n ? n->dist : -1;
+	}
+
+	node* merge(node *a, node *b) {
+		if (!a) return b;
+		if (!b) return a;
+
+		// Ensure a has larger priority (max heap)
+		if (comp(a->data, b->data)) {
+			std::swap(a, b);
+		}
+
+		// Recursively merge
+		a->right = merge(a->right, b);
+
+		// Maintain leftist property
+		if (getDist(a->left) < getDist(a->right)) {
+			std::swap(a->left, a->right);
+		}
+
+		a->dist = getDist(a->right) + 1;
+		return a;
+	}
+
+	void clear(node *n) {
+		if (!n) return;
+		clear(n->left);
+		clear(n->right);
+		delete n;
+	}
+
+	node* copy(node *n) {
+		if (!n) return nullptr;
+		node *new_node = new node(n->data);
+		new_node->left = copy(n->left);
+		new_node->right = copy(n->right);
+		new_node->dist = n->dist;
+		return new_node;
+	}
+
 public:
 	/**
 	 * @brief default constructor
 	 */
-	priority_queue() {}
+	priority_queue() : root(nullptr), element_count(0) {}
 
 	/**
 	 * @brief copy constructor
 	 * @param other the priority_queue to be copied
 	 */
-	priority_queue(const priority_queue &other) {}
+	priority_queue(const priority_queue &other) : root(nullptr), element_count(0), comp(other.comp) {
+		root = copy(other.root);
+		element_count = other.element_count;
+	}
 
 	/**
 	 * @brief deconstructor
 	 */
-	~priority_queue() {}
+	~priority_queue() {
+		clear(root);
+	}
 
 	/**
 	 * @brief Assignment operator
 	 * @param other the priority_queue to be assigned from
 	 * @return a reference to this priority_queue after assignment
 	 */
-	priority_queue &operator=(const priority_queue &other) {}
+	priority_queue &operator=(const priority_queue &other) {
+		if (this != &other) {
+			clear(root);
+			root = copy(other.root);
+			element_count = other.element_count;
+			comp = other.comp;
+		}
+		return *this;
+	}
 
 	/**
 	 * @brief get the top element of the priority queue.
 	 * @return a reference of the top element.
 	 * @throws container_is_empty if empty() returns true
 	 */
-	const T & top() const {}
+	const T & top() const {
+		if (empty()) {
+			throw container_is_empty();
+		}
+		return root->data;
+	}
 
 	/**
 	 * @brief push new element to the priority queue.
 	 * @param e the element to be pushed
 	 */
-	void push(const T &e) {}
+	void push(const T &e) {
+		node *new_node = new node(e);
+		try {
+			root = merge(root, new_node);
+			element_count++;
+		} catch (...) {
+			delete new_node;
+			throw;
+		}
+	}
 
 	/**
 	 * @brief delete the top element from the priority queue.
 	 * @throws container_is_empty if empty() returns true
 	 */
-	void pop() {}
+	void pop() {
+		if (empty()) {
+			throw container_is_empty();
+		}
+		node *old_root = root;
+		root = merge(root->left, root->right);
+		delete old_root;
+		element_count--;
+	}
 
 	/**
 	 * @brief return the number of elements in the priority queue.
 	 * @return the number of elements.
 	 */
-	size_t size() const {}
+	size_t size() const {
+		return element_count;
+	}
 
 	/**
 	 * @brief check if the container is empty.
 	 * @return true if it is empty, false otherwise.
 	 */
-	bool empty() const {}
+	bool empty() const {
+		return root == nullptr;
+	}
 
 	/**
 	 * @brief merge another priority_queue into this one.
@@ -74,7 +168,14 @@ public:
 	 * The complexity is at most O(logn).
 	 * @param other the priority_queue to be merged.
 	 */
-	void merge(priority_queue &other) {}
+	void merge(priority_queue &other) {
+		if (this == &other) return;
+
+		root = merge(root, other.root);
+		element_count += other.element_count;
+		other.root = nullptr;
+		other.element_count = 0;
+	}
 };
 
 }
